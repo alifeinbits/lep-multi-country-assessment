@@ -1,136 +1,54 @@
-# LEP Multi-Country Platform - Starter Project
+# LEP Multi-Country Platform
 
-This is a small Django + Bootstrap starter application for the Full-Stack Engineer assessment.
+This Django prototype supports country operations in Westeros, Essos, and Ulthos and consolidated reporting for LEP headquarters. It extends the supplied Django and Bootstrap starter with country memberships, a synthetic demo, and a tenant-scoped REST API.
 
-The UI is intentionally minimal. **Visual design is not a major assessment criterion.** Spend your time on architecture, multi-tenancy, database design, API design, security, tests, Git workflow, and technical documentation.
+## Run locally
 
-## 1. Requirements
+Use Python 3.13. SQLite is enabled by default for quick setup. PostgreSQL was also used for verification.
 
-- Python 3.10+
-- pip
-- SQLite is configured for local development. You may change to PostgreSQL and document the setup.
-
-## 2. Run locally
-
-```bash
-python -m venv .venv
-
-# Windows
-.venv\Scripts\activate
-
-# macOS/Linux
+```sh
+python3.13 -m venv .venv
 source .venv/bin/activate
-
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 python manage.py migrate
+python manage.py seed_demo
 python manage.py createsuperuser
 python manage.py runserver
 ```
 
-Open http://127.0.0.1:8000/
+On Windows, create the environment with `py -3.13 -m venv .venv` and activate it with `.\.venv\Scripts\Activate.ps1`. Open [Django Admin](http://127.0.0.1:8000/admin/) to create ordinary demo users and provision their access.
 
-The starter includes a basic login page and a placeholder dashboard. Sign in using the superuser account you create.
+- For headquarters, add a user to **LEP Administrators**. Sign in at the [dashboard](http://127.0.0.1:8000/) to see **300** synthetic beneficiaries across three countries.
+- For a country administrator, create a **Country membership** with role **Country administrator** for Essos. The account sees Essos and can create a record through the API. Essos initializes new registrations as **Pending review**.
+- For a country officer, assign **Country officer** in Westeros. The account sees Westeros and can list its records. The Essos dashboard is unavailable to that user.
+- For an API demo, use `python manage.py drf_create_token USERNAME`, set the token in a local shell variable, and follow the [API examples](API.md). Keep generated tokens out of source control.
 
-## 3. What is already provided
+Use `seed_demo` on a demo database. It adds only missing demo rows and preserves existing country settings. Fresh seed counts are Westeros 120, Essos 85, and Ulthos 95. Django superuser privileges grant access to provisioning, while the LEP group and country memberships determine application tenant access.
 
-- Django project and app structure.
-- Basic Bootstrap layout and navigation.
-- Django authentication login/logout.
-- Placeholder dashboard with illustrative country cards.
-- A basic health-check page.
-- A small starter test.
-- SQLite configuration for quick local setup.
+## PostgreSQL and deployment settings
 
-## 4. What you are expected to design and implement
+Create an empty PostgreSQL database and export the variables from [the example environment](.env.example) in your shell or process configuration. Django reads environment variables directly. For example, with a local database and a role configured on it:
 
-The following are intentionally **not implemented**:
+```sh
+export POSTGRES_DB=lep POSTGRES_USER=lep POSTGRES_HOST=localhost POSTGRES_PORT=5432
+python manage.py migrate
+python manage.py seed_demo
+```
 
-- Country / tenant data model and tenant isolation.
-- User-to-country assignments and role/permission model.
-- Operational records and country-specific configurations.
-- VE central dashboard data aggregation.
-- REST API endpoints and API documentation.
-- API authentication strategy beyond the starter's browser login.
-- Rate limiting, throttling, abuse prevention, and security hardening.
-- Production deployment architecture.
+Supply `POSTGRES_PASSWORD` where authentication requires it and set `POSTGRES_SSLMODE=verify-full` with the database provider's CA configuration for production. For a shared environment, use `DJANGO_DEBUG=False`, supply a strong `DJANGO_SECRET_KEY`, and set `DJANGO_ALLOWED_HOSTS` to the deployed hostname. Enable `DJANGO_TRUST_PROXY_PROTO=True` only behind a trusted proxy that replaces client-supplied forwarding headers. Use Redis for shared throttling, serve static assets from the web tier, and check the deployment with `python manage.py check --deploy` under the deployed settings. See [deployment and tenant architecture](ARCHITECTURE.md).
 
-You may restructure or replace parts of the starter if you can explain why. Do not treat the existing project structure as a required architecture.
+## Verification
 
-## 5. Business context
+```sh
+python manage.py test
+python manage.py makemigrations --check --dry-run
+python -m pip install 'coverage>=7.10,<8'
+python -m coverage run --branch --source=core,ve_platform manage.py test
+python -m coverage report --omit='*/test*.py,*/migrations/*.py' --fail-under=30
+```
 
-Let's End Poverty (LEP) operates in Westeros, Essos, and Ulthos. The platform should support country-level operations while allowing a central LEP team to view consolidated information.
+Run the same suite with the PostgreSQL variables set to exercise that backend. The database role used for these tests needs permission to create a disposable test database. The submission passed 19 tests on SQLite and PostgreSQL 18 with Python 3.13. Branch-enabled application coverage on SQLite was **91%**, excluding tests and migrations. A fresh PostgreSQL smoke test verified that repeated seeding retained 300 records and that creating an Essos registration produced an Essos total of 86 and a headquarters total of 301.
 
-For the assessment, use these illustrative figures only:
-
-| Country | Illustrative beneficiary count |
-|---|---:|
-| Westeros  | 120 |
-| Essos | 85 |
-| Ulthos | 95 |
-
-These figures are placeholders for the UI, not persisted business data. Your implementation should decide how operational data is represented and retrieved.
-
-Suggested initial operational record fields (you may justify changes):
-
-- Beneficiary name or reference
-- Country
-- District
-- Program
-- Status
-- Registration date
-
-Suggested user roles to consider:
-
-- LEP Administrator: authorized to view information across all countries.
-- Country Administrator: manages users and records for an assigned country.
-- Country Officer: accesses permitted records for their assigned country.
-
-You may propose a different role model if you document the reasoning.
-
-## 6. API expectations
-
-Implement and document APIs that provide at least the following capabilities. You may adjust URL patterns and response formats, but explain your choices.
-
-| Capability | Expected behaviour |
-|---|---|
-| List countries | Return only countries the authenticated user is allowed to see. |
-| Country details | Return details for a country, subject to authorization. |
-| Central dashboard | Return consolidated operational statistics for authorized LEP users. |
-| Country dashboard | Return statistics for one country, subject to authorization. |
-| List operational records | Support appropriate filtering and pagination. |
-| Create operational record | Validate input and enforce country-level permissions. |
-
-At least two endpoints must be functional. A stronger submission will implement the core capabilities above and include at least 30% cooverage tests.
-
-## 7. Required documentation
-
-Add these files (or equivalent documentation):
-
-- `ARCHITECTURE.md`: architecture diagram and explanation of multi-tenancy, country customization, and central aggregation.
-- `TECHNICAL_DECISIONS.md`: important choices, alternatives considered, and trade-offs.
-- `API.md`: endpoints, authentication, permissions, example requests/responses, errors, and rate limits.
-- Database ER diagram or schema documentation.
-- Update this README with any additional setup, environment variables, and deployment instructions.
-
-## 8. Git expectations
-
-Clone the starter app and work using your personal git repo. Commit changes incrementally using clear messages that describe the change. Do not squash your work into one final commit.
-
-Note: Your commit history is part of the assessment. It should reflect your actual development process.
-
-## 9. Scope and time
-
-- Complete the assessment within 2 days of receiving it.
-- The application is not expected to be production-ready.
-- The Bootstrap UI is provided as a convenience. **UI polish and visual design carry little weight in the evaluation.**
-- Prioritize a sound, secure, maintainable implementation and explain anything you could not complete.
-
-## 10. Submission
-
-Please submit your assessment by sharing a link to your personal Git repository. The repository must be set to public to allow our team to access and review your code and commit history.
-
-Once completed, send the repository link to the email that will be communicated to you, within the two-day assessment period.
-
-Please ensure that your repository contains all required source code, documentation, and the complete Git commit history.
-
-Thank you for your time and interest. We wish you all the best with the assessment.git sta
+- [Architecture and ER diagram](ARCHITECTURE.md)
+- [API contract, authentication, and examples](API.md)
+- [Technical decisions, reflection, and AI assistance disclosure](TECHNICAL_DECISIONS.md)
